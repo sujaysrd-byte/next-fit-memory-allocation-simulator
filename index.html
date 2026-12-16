@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Next Fit memory allocation simulator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%235ee7ff' stroke-width='6' stroke-dasharray='50 20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <i></i><i></i><i></i><i></i>
+  </div>
+
+  <svg class="defs" aria-hidden="true">
+    <filter id="liquid" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.016" numOctaves="1" seed="7" result="noise"/>
+      <feGaussianBlur in="noise" stdDeviation="2" result="soft"/>
+      <feDisplacementMap in="SourceGraphic" in2="soft" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <header class="topbar">
+    <h1>Next Fit</h1>
+    <div class="segmented" id="mode" role="radiogroup" aria-label="Partitioning scheme">
+      <label><input type="radio" name="mode" value="dynamic" checked><span>Variable partitions</span></label>
+      <label><input type="radio" name="mode" value="fixed"><span>Fixed partitions</span></label>
+    </div>
+    <label class="preset">
+      <span>Example</span>
+      <select id="preset"></select>
+    </label>
+  </header>
+
+  <main class="workspace">
+    <section class="glass panel setup" aria-label="Memory and processes">
+      <form id="form" novalidate>
+        <label for="blocks">Free memory blocks (KB)</label>
+        <input id="blocks" type="text" autocomplete="off" spellcheck="false">
+        <label for="procs">Processes, in arrival order (KB)</label>
+        <input id="procs" type="text" autocomplete="off" spellcheck="false">
+        <p class="error" id="error" role="alert"></p>
+        <button type="submit" class="button">Load these values</button>
+      </form>
+      <h2>Process queue</h2>
+      <ol class="queue" id="queue"></ol>
+    </section>
+
+    <section class="stage" aria-label="Memory, drawn as a circle">
+      <div class="fit">
+      <div class="ringbox" id="ringbox">
+        <svg id="ring" viewBox="-80 -24 760 648" role="img" aria-label="Memory blocks arranged in a circle"></svg>
+        <div class="rotor rover" id="rover" aria-hidden="true">
+          <div class="rover-mark"><b></b></div>
+        </div>
+        <div class="rotor lensarm" id="lensarm" aria-hidden="true">
+          <div class="lens" id="lens"></div>
+        </div>
+        <div class="readout" id="readout">
+          <span class="who" id="who"></span>
+          <strong id="big"></strong>
+          <span class="verdict" id="verdict"></span>
+        </div>
+      </div>
+      </div>
+      <p class="legend">
+        <span><i class="key lens-key"></i>Block being checked</span>
+        <span><i class="key rover-key"></i>Next search starts here</span>
+      </p>
+    </section>
+
+    <section class="glass panel record" aria-label="Algorithm and results">
+      <h2>The rule</h2>
+      <ol class="code" id="code"></ol>
+      <h2>Allocation table</h2>
+      <table>
+        <thead><tr><th>Process</th><th>Size</th><th>Block</th><th>Checks</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <dl class="stats">
+        <div><dt>Block checks</dt><dd id="statChecks">0</dd></div>
+        <div><dt>Placed</dt><dd id="statPlaced">0</dd></div>
+        <div><dt id="statWasteLabel">Free memory</dt><dd id="statWaste">0</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="glass dock">
+    <p class="narration" id="narration" aria-live="polite"></p>
+    <div class="controls">
+      <button type="button" class="icon" id="reset" aria-label="Restart (R)" title="Restart (R)">
+        <svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon" id="back" aria-label="Previous step (left arrow)" title="Previous step (←)">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="icon play" id="play" aria-label="Play (space)" title="Play or pause (space)">
+        <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>
+        <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="icon" id="next" aria-label="Next step (right arrow)" title="Next step (→)">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Simulation step">
+      <output id="count"></output>
+      <div class="segmented speed" id="speed" role="radiogroup" aria-label="Playback speed">
+        <label><input type="radio" name="speed" value="0.5"><span>0.5×</span></label>
+        <label><input type="radio" name="speed" value="1" checked><span>1×</span></label>
+        <label><input type="radio" name="speed" value="2"><span>2×</span></label>
+        <label><input type="radio" name="speed" value="4"><span>4×</span></label>
+      </div>
+    </div>
+  </footer>
+
+  <script src="nextfit.js"></script>
+  <script src="ring.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
